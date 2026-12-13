@@ -1,0 +1,19 @@
+{
+  "name": "yretro-messenger-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Y!Retro Messenger",
+  "description": "Client desktop nativ Y!Retro Messenger strict pentru Windows 7, 10, 11 și Linux",
+  "main": "electron-main.cjs",
+  "scripts": {
+    "check:os": "node check-os.mjs",
+    "start": "node check-os.mjs && electron .",
+    "pack:win": "node check-os.mjs --target=win && electron-builder --win --config electron-builder.yml",
+    "pack:win7": "node check-os.mjs --target=win7 && electron-builder --win --ia32 --x64 --config electron-builder.yml",
+    "pack:linux": "node check-os.mjs --target=linux && electron-builder --linux --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "^24.13.3"
+  }
+}

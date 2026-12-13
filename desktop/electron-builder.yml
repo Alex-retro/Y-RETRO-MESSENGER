@@ -1,0 +1,57 @@
+appId: ro.yretro.messenger
+productName: Y!Retro Messenger
+copyright: Copyright 2026 Y!Retro Messenger
+
+directories:
+  output: ../release
+  buildResources: .
+
+files:
+  - electron-main.cjs
+  - preload.cjs
+  - package.json
+
+extraResources:
+  - from: ../dist
+    to: app/dist
+  - from: ../dist-server
+    to: app/dist-server
+
+extraMetadata:
+  main: electron-main.cjs
+
+# Strictly Windows (7 / 10 / 11) and Linux only — macOS excluded
+win:
+  signAndEditExecutable: false
+  executableName: YRetroMessenger
+  artifactName: YRetro-Messenger-Windows-7-10-11-${arch}.${ext}
+  target:
+    - target: portable
+      arch:
+        - x64
+
+portable:
+  requestExecutionLevel: user
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Y!Retro Messenger
+  artifactName: YRetro-Messenger-Setup-Windows-7-10-11-${arch}.${ext}
+
+linux:
+  category: Network;InstantMessaging;Chat
+  artifactName: YRetro-Messenger-Linux-${arch}.${ext}
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+    - target: tar.gz
+      arch:
+        - x64

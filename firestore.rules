@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      function isValidUserPublic(d) {
+        return d.keys().hasAll(['uid', 'yahooId', 'displayName', 'avatarId', 'presence', 'customStatus', 'customStatusEmoji', 'listeningTo', 'createdAt', 'updatedAt']) &&
+          d.keys().hasOnly(['uid', 'yahooId', 'displayName', 'avatarId', 'presence', 'customStatus', 'customStatusEmoji', 'listeningTo', 'createdAt', 'updatedAt']) &&
+          d.uid == userId &&
+          d.yahooId is string && d.yahooId.size() >= 3 && d.yahooId.size() <= 32 &&
+          d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+          d.avatarId is string && d.avatarId.size() <= 64 &&
+          d.presence in ['available', 'brb', 'busy', 'phone', 'invisible', 'offline'] &&
+          d.customStatus is string && d.customStatus.size() <= 120 &&
+          d.customStatusEmoji is string && d.customStatusEmoji.size() <= 16 &&
+          d.listeningTo is string && d.listeningTo.size() <= 100 &&
+          d.createdAt is timestamp && d.updatedAt is timestamp;
+      }
+
+      allow get: if request.auth != null && request.auth.token.email_verified == true && userId.size() <= 128;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId &&
+        isValidUserPublic(request.resource.data) &&
+        request.resource.data.updatedAt == request.time &&
+        (resource == null
+          ? request.resource.data.createdAt == request.time
+          : (request.resource.data.createdAt == resource.data.createdAt &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['yahooId', 'displayName', 'avatarId', 'presence', 'customStatus', 'customStatusEmoji', 'listeningTo', 'updatedAt'])));
+    }
+
+    match /users/{userId}/contacts/{contactUid} {
+      function isValidContact(d) {
+        return d.keys().hasAll(['ownerId', 'contactUid', 'yahooId', 'nickname', 'group', 'favorite', 'createdAt', 'updatedAt']) &&
+          d.keys().hasOnly(['ownerId', 'contactUid', 'yahooId', 'nickname', 'group', 'favorite', 'createdAt', 'updatedAt']) &&
+          d.ownerId == userId && d.contactUid == contactUid &&
+          d.yahooId is string && d.yahooId.size() >= 3 && d.yahooId.size() <= 32 &&
+          d.nickname is string && d.nickname.size() >= 1 && d.nickname.size() <= 60 &&
+          d.group in ['Prieteni', 'Familie', 'Colegi', 'Favoriți'] &&
+          d.favorite is bool &&
+          d.createdAt is timestamp && d.updatedAt is timestamp;
+      }
+
+      allow get: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId;
+      allow list: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId && resource.data.ownerId == request.auth.uid;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId && contactUid.size() <= 128 &&
+        isValidContact(request.resource.data) &&
+        request.resource.data.updatedAt == request.time &&
+        (resource == null
+          ? (request.resource.data.createdAt == request.time && exists(/databases/$(database)/documents/users/$(contactUid)))
+          : (request.resource.data.createdAt == resource.data.createdAt &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'group', 'favorite', 'yahooId', 'updatedAt'])));
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId;
+    }
+
+    match /users_private/{userId} {
+      allow get: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'email', 'soundEnabled', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'email', 'soundEnabled', 'createdAt', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.email is string && request.resource.data.email.size() <= 200 &&
+        request.resource.data.soundEnabled is bool &&
+        request.resource.data.updatedAt == request.time &&
+        (resource == null
+          ? request.resource.data.createdAt == request.time
+          : (request.resource.data.email == resource.data.email &&
+             request.resource.data.createdAt == resource.data.createdAt &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soundEnabled', 'updatedAt'])));
+    }
+
+    match /directory/{yahooId} {
+      allow get: if request.auth != null && request.auth.token.email_verified == true && yahooId.size() >= 3 && yahooId.size() <= 32;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && yahooId.size() >= 3 && yahooId.size() <= 32 &&
+        request.resource.data.keys().hasAll(['uid', 'yahooId', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'yahooId', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.yahooId == yahooId &&
+        request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60 &&
+        request.resource.data.updatedAt == request.time &&
+        (resource == null || (resource.data.uid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])));
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && resource.data.uid == request.auth.uid;
+    }
+
+    match /conversations/{conversationId} {
+      function isValidConv(d) {
+        return d.keys().hasAll(['participants', 'lastMessageText', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+          d.keys().hasOnly(['participants', 'lastMessageText', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+          d.participants is list && d.participants.size() >= 1 && d.participants.size() <= 2 &&
+          d.participants[0] is string &&
+          d.lastMessageText is string && d.lastMessageText.size() <= 500 &&
+          d.lastSenderId == request.auth.uid &&
+          d.createdAt is timestamp && d.updatedAt is timestamp;
+      }
+
+      allow get, list: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid in resource.data.participants;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && conversationId.size() <= 128 &&
+        isValidConv(request.resource.data) &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.updatedAt == request.time &&
+        (resource == null
+          ? request.resource.data.createdAt == request.time
+          : (request.auth.uid in resource.data.participants &&
+             request.resource.data.participants == resource.data.participants &&
+             request.resource.data.createdAt == resource.data.createdAt &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageText', 'lastSenderId', 'updatedAt'])));
+    }
+
+    match /conversations/{conversationId}/messages/{messageId} {
+      function isValidMsg(d) {
+        return d.keys().hasAll(['senderId', 'senderName', 'type', 'text', 'createdAt']) &&
+          d.keys().hasOnly(['senderId', 'senderName', 'type', 'text', 'shareUrl', 'shareName', 'shareMime', 'shareSize', 'createdAt']) &&
+          d.senderId == request.auth.uid &&
+          d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 60 &&
+          d.type in ['text', 'buzz', 'share_file', 'share_link', 'call_log'] &&
+          d.text is string && d.text.size() <= 2000 &&
+          d.createdAt is timestamp;
+      }
+
+      allow get, list: if request.auth != null && request.auth.token.email_verified == true &&
+        request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      allow create: if request.auth != null && request.auth.token.email_verified == true && messageId.size() <= 128 &&
+        isValidMsg(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+    }
+
+    match /shared_items/{shareId} {
+      allow get, list: if request.auth != null && request.auth.token.email_verified == true &&
+        (resource.data.ownerId == request.auth.uid || request.auth.uid in resource.data.participants);
+      allow create: if request.auth != null && request.auth.token.email_verified == true && shareId.size() <= 128 &&
+        request.resource.data.keys().hasAll(['ownerId', 'participants', 'title', 'kind', 'url', 'mimeType', 'sizeBytes', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['ownerId', 'participants', 'title', 'kind', 'url', 'mimeType', 'sizeBytes', 'createdAt']) &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.participants is list && request.resource.data.participants.size() <= 2 &&
+        request.resource.data.title is string && request.resource.data.title.size() <= 200 &&
+        request.resource.data.kind in ['file', 'image', 'link', 'screen_snapshot'] &&
+        request.resource.data.url is string && request.resource.data.url.size() <= 1000 &&
+        request.resource.data.mimeType is string && request.resource.data.mimeType.size() <= 100 &&
+        request.resource.data.sizeBytes is number && request.resource.data.sizeBytes >= 0 &&
+        request.resource.data.createdAt == request.time;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

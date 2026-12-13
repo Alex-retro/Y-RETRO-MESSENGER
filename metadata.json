@@ -1,0 +1,6 @@
+{
+  "name": "Y!Retro Messenger",
+  "description": "Aplicație retro de mesaje, apeluri audio/video și partajare în stil Yahoo Messenger clasic, cu sunete originale, listă de contacte pe categorii și stare personalizată.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
